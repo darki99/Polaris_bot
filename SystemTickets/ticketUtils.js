@@ -55,28 +55,29 @@ module.exports = {
                 );
 
             const embed = new EmbedBuilder()
-            .setColor(0x0099ff)
-            .setTitle('¡Ticket abierto!')
-            .setDescription(`${user.username}. El equipo de soporte estará contigo en breve, sé paciente. ¡Gracias!`)
-            .addFields(
-                { 
-                    name: '🇪🇸 | ESP', 
-                    value: '» Bienvenido a nuestro sistema de soporte, en unos momentos un staff estará contigo para atenderte se paciente.', 
-                    inline: true 
-                },
-                { 
-                    name: '🇺🇸 | EN', 
-                    value: '» Welcome to our support system, in a few moments a staff member will be with you to assist you be patient.', 
-                    inline: true 
-                }
-            )
+                .setColor(0x0099ff)
+                .setTitle('¡Ticket abierto!')
+                .setDescription(`${user.username}. El equipo de soporte estará contigo en breve, sé paciente. ¡Gracias!`)
+                .addFields(
+                    { 
+                        name: '🇪🇸 | ESP', 
+                        value: '» Bienvenido a nuestro sistema de soporte, en unos momentos un staff estará contigo para atenderte se paciente.', 
+                        inline: true 
+                    },
+                    { 
+                        name: '🇺🇸 | EN', 
+                        value: '» Welcome to our support system, in a few moments a staff member will be with you to assist you be patient.', 
+                        inline: true 
+                    }
+                );
 
             await ticketChannel.send({
                 embeds: [embed],
                 components: [row],
             });
 
-            await interaction.reply({
+            await interaction.deferReply(); // Defer the reply
+            await interaction.editReply({
                 content: `¡Tu ticket ha sido creado! Puedes verlo aquí: ${ticketChannel}`,
                 flags: 64,
             });
@@ -121,7 +122,8 @@ module.exports = {
                 components: [row],
             });
 
-            await interaction.reply({
+            await interaction.deferReply(); // Defer the reply
+            await interaction.editReply({
                 content: 'Por favor, selecciona una opción para cerrar el ticket.',
                 flags: 64,
             });
@@ -142,13 +144,21 @@ module.exports = {
                 flags: 64,
             });
         }
+
         try {
-            await ticketChannel.delete();
-            await interaction.reply({
-                content: 'El ticket ha sido cerrado sin razón.',
-                flags: 64,
-            });
-            logTicketClosure(interaction, 'Cerrado sin razón');
+            if (ticketChannel) {
+                await ticketChannel.delete();
+                await interaction.reply({
+                    content: 'El ticket ha sido cerrado sin razón.',
+                    flags: 64,
+                });
+                logTicketClosure(interaction, 'Cerrado sin razón');
+            } else {
+                await interaction.reply({
+                    content: 'El canal de ticket ya no existe.',
+                    flags: 64,
+                });
+            }
         } catch (error) {
             console.error('Error al cerrar el ticket sin razón:', error);
             await interaction.reply({
