@@ -9,6 +9,7 @@ const client = new Client({
         GatewayIntentBits.Guilds,
         GatewayIntentBits.GuildMessages,
         GatewayIntentBits.MessageContent,
+        GatewayIntentBits.GuildMembers,
         GatewayIntentBits.GuildVoiceStates,
     ],
 });
@@ -19,6 +20,7 @@ client.setMaxListeners(20); // Puedes cambiar el número según lo necesites
 // Importar y ejecutar el archivo `startbot.js`
 require('./Commands/info/startbot')(client);
 require('./Commands/info/help')(client);
+require('./Commands/info/welcomechannel')(client);
 require('./Commands/moderation/autoModeracion')(client);
 require('./Commands/moderation/deleteMessages')(client);
 require('./Commands/moderation/polls')(client);
@@ -28,6 +30,8 @@ require('./Commands/moderation/antiSpam')(client);
 require('./Commands/info/socials')(client);
 require('./Commands/info/dm')(client);
 require('./Commands/info/dm_all')(client);
+require('./SystemTickets/interactionHandler')(client);
+require('./SystemTickets/setup')(client);
 
 // Manejar mensajes
 client.on('messageCreate', (message) => {

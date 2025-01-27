@@ -1,7 +1,6 @@
 const { REST, Routes } = require('discord.js');
 const { token, clientId } = require('./token');
 
-// Define los comandos slash
 const commands = [
     {
         name: 'invites',
@@ -25,7 +24,7 @@ const commands = [
     },
 ];
 
-// Configura el cliente REST
+// Configuracion del cliente REST
 const rest = new REST({ version: '10' }).setToken(token);
 
 (async () => {
