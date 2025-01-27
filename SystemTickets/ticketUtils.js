@@ -16,6 +16,7 @@ module.exports = {
                 });
             }
 
+            const supportRoleId = '1321357829780672612';
             const ticketChannel = await guild.channels.create({
                 name: `ticket-${user.username}`,
                 type: 0,
@@ -29,6 +30,10 @@ module.exports = {
                     {
                         id: user.id,
                         allow: ['ViewChannel', 'SendMessages'],
+                    },
+                    {
+                        id: supportRoleId,
+                        allow: ['ViewChannel'],
                     },
                 ],
             });
