@@ -4,7 +4,7 @@ module.exports = (client) => {
 
         const server = message.guild;
 
-        // Verificación para asegurar que `server.owner` está disponible
+        /// Verificación para asegurar que `server.owner` está disponible
         const serverOwner = server.owner ? server.owner.user.tag : 'No disponible';
 
         message.reply(`INFORMACION SOBRE POLARIS:
