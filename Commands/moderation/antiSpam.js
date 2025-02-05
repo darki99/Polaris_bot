@@ -1,4 +1,5 @@
 const recentMessages = new Map();
+const cooldown = new Map();
 
 module.exports = (client) => {
     client.on('messageCreate', async (message) => {
@@ -6,8 +7,17 @@ module.exports = (client) => {
 
         const userId = message.author.id;
         const now = Date.now();
-        const timeWindow = 5000; // 5 segundos
-        const messageLimit = 5; // Limitar a 5 mensajes en 5 segundos
+        const timeWindow = 5000;
+        const messageLimit = 5;
+        const cooldownTime = 10000;
+
+        // Verificar si el usuario está en el cooldown para respuestas
+        if (cooldown.has(userId)) {
+            const lastReply = cooldown.get(userId);
+            if (now - lastReply < cooldownTime) {
+                return;
+            }
+        }
 
         if (!recentMessages.has(userId)) {
             recentMessages.set(userId, []);
@@ -21,9 +31,13 @@ module.exports = (client) => {
             userMessages.shift();
         }
 
+        // Verificar si el usuario ha superado el límite de mensajes
         if (userMessages.length > messageLimit) {
-            message.delete(); // Elimina el mensaje de spam
-            message.reply('¡No hagas spam! Has enviado demasiados mensajes en un corto periodo de tiempo.');
+            message.delete();
+            await message.reply('¡No hagas spam! Has enviado demasiados mensajes en un corto periodo de tiempo.');
+
+            // Registrar el tiempo de la última respuesta para el cooldown
+            cooldown.set(userId, now);
         }
 
         recentMessages.set(userId, userMessages);
