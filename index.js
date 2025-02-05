@@ -66,23 +66,4 @@ client.on('messageCreate', (message) => {
     handleCommands(client, message);
 });
 
-// Manejar interacciones de comandos
-client.on('interactionCreate', async interaction => {
-    if (!interaction.isCommand()) return;
-
-    const { commandName } = interaction;
-
-    if (commandName === 'invites') {
-        await interaction.reply('Estadísticas de invitaciones.');
-    } else if (commandName === 'bot') {
-        await interaction.reply('Muestra las estadísticas del bot.');
-    } else if (commandName === 'moderation') {
-        await interaction.reply('Muestra la lista de comandos disponibles para la administración.');
-    } else if (commandName === 'stats') {
-        await interaction.reply('Estadísticas generales.');
-    } else if (commandName === 'giveaway') {
-        await interaction.reply('Administración de sorteos.');
-    }
-});
-
 client.login(token);

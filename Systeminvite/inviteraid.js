@@ -1,5 +1,5 @@
 module.exports = (client) => {
-    const inviteTracker = new Map(); // Para almacenar las invitaciones de los usuarios
+    const inviteraid = new Map();
 
     // Monitorear cuando un miembro se une al servidor
     client.on('guildMemberAdd', async (member) => {
