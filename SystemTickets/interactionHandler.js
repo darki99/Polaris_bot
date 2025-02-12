@@ -1,30 +1,69 @@
-const { createTicket, closeTicket } = require('./ticketUtils');
+const { createTicket, closeTicket, handleReclaimTicket } = require('./ticketUtils');
 const { logTicketClosure } = require('./logTicketClosure');
+const { sendRatingRequest, handleRating } = require('./startickets');
 const { EmbedBuilder } = require('discord.js');
 
 module.exports = (client) => {
     client.on('interactionCreate', async (interaction) => {
-        if (!interaction.isButton()) return;
+        if (interaction.isButton()) {
+            const { customId } = interaction;
+            if (customId.startsWith('rate_')) {
+                await handleRating(interaction);
+            }
 
-        const { customId } = interaction;
+            if (customId === 'create_ticket') {
+                await createTicket(interaction, '📌 Ticket');
+            } else if (customId === 'close_ticket_reason') {
+                await handleCloseTicket(interaction);
+            } else if (customId === 'close_ticket_no_reason') {
+                await handleCloseTicketNoReason(interaction);
+            } else if (customId === 'reclaim_ticket') {
+                await handleReclaimTicket(interaction);
+            }
+        } 
+        
+        // 📌 Manejo del menú desplegable para abrir tickets según la opción elegida
+        else if (interaction.isStringSelectMenu()) {
+            if (interaction.customId === 'ticket_select') {
+                const selectedOption = interaction.values[0]; // Captura la opción seleccionada
+                await handleTicketSelection(interaction, selectedOption);
+            }
+        }
 
-        if (customId === 'create_ticket') {
-            await createTicket(interaction);
-        } else if (customId === 'close_ticket_reason') {
-            await handleCloseTicket(interaction);
-        } else if (customId === 'close_ticket_no_reason') {
-            await handleCloseTicketNoReason(interaction);
-        } else if (customId === 'reclaim_ticket') {
-            await handleReclaimTicket(interaction);
+        // 📌 Capturar la calificación del usuario
+        else if (interaction.isButton() && interaction.customId.startsWith('rate_')) {
+            await handleRating(interaction);
         }
     });
 };
 
+// 📌 Función para manejar la opción del usuario y abrir un ticket con el tipo correspondiente
+const handleTicketSelection = async (interaction, selectedOption) => {
+    const options = {
+        soporte_general: '🛠 Asistencia General',
+        reporte_tecnico: '🔧 Soporte Técnico',
+        gestion_compras: '💰 Gestión de Compras',
+        solicitud_sorteo: '🔔 Reclamo de premios',
+        reporte_conducta: '🚨 Reporte de Conducta',
+        reporte_errores: '🐞 Reporte de Errores',
+        apelacion_sancion: '⚖ Apelaciones de Sanción',
+        staff_apply: '🎖 Solicitudes de Rango',
+    };
+
+    const ticketType = options[selectedOption] || '📌 Ticket';
+
+    await interaction.deferReply({ ephemeral: true });
+
+    await createTicket(interaction, ticketType); // Llamamos a la función para crear el ticket con la opción elegida
+};
+
+// 📌 Función para cerrar el ticket con razón
 const handleCloseTicket = async (interaction) => {
     const { user, channel: ticketChannel } = interaction;
-
     const topic = ticketChannel.topic;
-    const openedById = topic?.split(': ')[1];
+    
+    // Extraer solo el ID del usuario que abrió el ticket
+    const openedById = topic?.match(/\d{17,19}/)?.[0]; 
     const openedByMention = openedById ? `<@${openedById}>` : 'Unknown';
 
     const openTime = ticketChannel.createdAt?.toLocaleString() || 'Unknown';
@@ -62,43 +101,31 @@ const handleCloseTicket = async (interaction) => {
 
         if (transcriptsChannel) {
             await transcriptsChannel.send({ embeds: [embed] });
-        } else {
-            await interaction.followUp({ content: 'No se pudo encontrar el canal de transcripciones.' });
+        }
+
+        // 📩 Enviar solicitud de calificación al usuario que ABRIÓ el ticket
+        if (openedById) {
+            const openedByUser = await interaction.client.users.fetch(openedById).catch(() => null);
+            if (openedByUser) {
+                await sendRatingRequest(openedByUser, ticketChannel);
+            }
         }
 
         await message.channel.delete();
         collector.stop();
     });
-
-    collector.on('end', (collected, reason) => {
-        if (reason === 'time') {
-            interaction.followUp({ content: 'No se proporcionó ninguna razón a tiempo.' });
-        }
-    });
 };
 
+
+// 📌 Función para cerrar el ticket sin razón
 const handleCloseTicketNoReason = async (interaction) => {
     const { user, channel: ticketChannel } = interaction;
     const topic = ticketChannel.topic;
     const openedById = topic?.split(': ')[1];
-    const openedByMention = openedById ? `<@${openedById}>` : 'Unknown';
-
-    const openTime = ticketChannel.createdAt?.toLocaleString() || 'Unknown';
-    const closedAt = new Date().toLocaleString();
-    const closedBy = `<@${user.id}>`;
-    const claimedBy = `<@${user.id}>`;
 
     const embed = new EmbedBuilder()
         .setColor(0x0099ff)
         .setTitle('Ticket Closed Without Reason')
-        .addFields(
-            { name: ':id: Ticket ID', value: `${ticketChannel.name}`, inline: true },
-            { name: '✅ Opened By', value: `${openedByMention}`, inline: true },
-            { name: '❌ Closed By', value: `${closedBy}`, inline: true },
-            { name: '🗳️ Open Time', value: `${openTime}`, inline: true },
-            { name: '📤 Claimed By', value: `${claimedBy}`, inline: true },
-            { name: 'Closed At', value: `${closedAt}`, inline: true }
-        )
         .setTimestamp()
         .setFooter({ text: 'Ticket Closure Information' });
 
@@ -106,53 +133,17 @@ const handleCloseTicketNoReason = async (interaction) => {
 
     if (transcriptsChannel) {
         await transcriptsChannel.send({ embeds: [embed] });
-    } else {
-        await interaction.followUp({ content: 'No se pudo encontrar el canal de transcripciones.' });
+    }
+
+    // 📩 Enviar solicitud de calificación al usuario que ABRIÓ el ticket
+    if (openedById) {
+        const openedByUser = await interaction.client.users.fetch(openedById).catch(() => null);
+        if (openedByUser) {
+            await sendRatingRequest(openedByUser, ticketChannel);
+        }
     }
 
     await ticketChannel.delete();
 };
 
-const handleReclaimTicket = async (interaction) => {
-    const { user, channel: ticketChannel } = interaction;
 
-    try {
-        if (!ticketChannel.name.startsWith('ticket-')) {
-            return await interaction.reply({
-                content: 'Este comando solo funciona en canales de tickets.',
-                ephemeral: true,
-            });
-        }
-
-        const embed = new EmbedBuilder()
-            .setColor(0x00ff00)
-            .setTitle('Ticket Reclamado')
-            .addFields(
-                { name: 'Ticket Name', value: `${ticketChannel.name}`, inline: true },
-                { name: 'Reclamado Por', value: `<@${user.id}>`, inline: true }
-            )
-            .setTimestamp()
-            .setFooter({ text: 'Ticket Claim Information' });
-
-        await ticketChannel.send({ embeds: [embed] });
-
-        const logChannel = interaction.guild.channels.cache.find(
-            (ch) => ch.name === 'ticket-logs'
-        );
-
-        if (logChannel) {
-            await logChannel.send({ embeds: [embed] });
-        }
-        
-        await interaction.reply({
-            content: 'El ticket ha sido reclamado y se ha registrado esta acción.',
-            ephemeral: true,
-        });
-    } catch (error) {
-        console.error('Error al reclamar el ticket:', error);
-        await interaction.reply({
-            content: 'Hubo un error al intentar reclamar este ticket.',
-            ephemeral: true,
-        });
-    }
-};
